@@ -29,10 +29,12 @@ Select a pre-built OS image from the dashboard:
 ```yaml
 source:
   image:
-    name: ubuntu
+    name: ubuntu-24.04
 ```
 
-Available golden image names correspond to Cozystack instance profiles (e.g., `ubuntu`, `debian`, `almalinux`, `windows.2k22`). See [VM Instance Types](../technical-reference/vm-instance-types) for the full list.
+Keep the disk's storage class at the default `ceph-rbd`. Most platform images are stored there, and the storage class cannot be changed after the disk is created. See [Storage](../technical-reference/storage).
+
+Available golden images: `almalinux-8`, `almalinux-9`, `almalinux-10`, `alpine-3.21`, `centos-stream-9`, `centos-stream-10`, `debian-12`, `debian-13`, `opensuse-leap-15.6`, `opensuse-leap-16.0`, `rocky-8`, `rocky-9`, `rocky-10`, `ubuntu`, `ubuntu-20.04`, `ubuntu-22.04`, `ubuntu-24.04`. See [Storage — Available images](../technical-reference/storage#available-images).
 
 ### From an HTTP URL
 

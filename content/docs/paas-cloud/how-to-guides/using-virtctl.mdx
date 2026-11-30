@@ -74,7 +74,7 @@ Requires the VM to have external network access or a configured jump host.
 virtctl image-upload dv <disk-name> \
   --image-path=/path/to/image.qcow2 \
   --size=20Gi \
-  --storage-class=replicated \
+  --storage-class=ceph-rbd \
   --access-mode=ReadWriteOnce
 ```
 

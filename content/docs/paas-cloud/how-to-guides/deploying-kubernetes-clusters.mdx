@@ -14,6 +14,10 @@ This guide covers creating and managing a fully managed Kubernetes cluster insid
     A tenant can only host Kubernetes clusters if it was created with the required cluster services (etcd) enabled.
 </Callout>
 
+<Callout type="warn" title="Keep the storage class ceph-rbd — it cannot be changed later">
+    The cluster's **storage class** decides where all PVCs created inside the cluster are stored. Keep the default `ceph-rbd`. It **cannot be changed after the cluster is created**; a cluster created with `replicated` keeps its data on the platform's limited LINSTOR storage for its whole life. See [Storage — Tenant Kubernetes Clusters](../technical-reference/storage#tenant-kubernetes-clusters).
+</Callout>
+
 <Callout type="info" title="Size your worker nodes generously">
     Each worker node reserves roughly 2.5&nbsp;GB of RAM for Kubernetes system components before running any of your workloads. A 4&nbsp;GB node leaves only about 1.5&nbsp;GB for your applications, so avoid the smallest presets for anything beyond testing.
 </Callout>
@@ -22,7 +26,7 @@ This guide covers creating and managing a fully managed Kubernetes cluster insid
 
 - The **control plane** runs as containers on the platform — you never manage master nodes.
 - **Worker nodes** are virtual machines, sized using [VM instance types](../technical-reference/vm-instance-types).
-- The Kubernetes version of your cluster is **independent** of the platform. You can choose versions from **1.28 to 1.33**.
+- The Kubernetes version of your cluster is **independent** of the platform. You can choose versions from **v1.31 to v1.35** (default `v1.35`).
 - Once created, the cluster behaves like any standard Kubernetes cluster — use `kubectl`, Helm, or your own CI/CD to deploy workloads into it.
 
 ## Create a Cluster (Dashboard)
@@ -39,7 +43,9 @@ Fill in the deployment form:
 - **Name** — A unique identifier within the tenant. It cannot be changed after creation.
 - **Replicas** — The number of worker nodes.
 - **Resource preset** — The size of each worker node VM.
-- **Version** — The Kubernetes version (1.28–1.33).
+- **Version** — The Kubernetes version (v1.31–v1.35, default v1.35).
+- **Storage class** — Keep the default `ceph-rbd`. Do not choose `replicated`. This value cannot be changed after the cluster is created.
+- **Node group storage class** — Storage class of the worker VM disks. Leave it empty (the cluster storage class is used) or set `ceph-rbd`.
 
 ### 3. Deploy and Verify
 
@@ -66,10 +72,15 @@ metadata:
   name: mycluster
   namespace: tenant-myteam        # your tenant namespace
 spec:
-  minReplicas: 2                  # number of worker nodes
-  resourcesPreset: small          # size of each worker node VM
-  resources: {}                   # explicit cpu/memory — overrides resourcesPreset if set
-  version: "1.32"                 # Kubernetes version (1.28–1.33)
+  storageClass: ceph-rbd          # storage for PVCs inside the cluster — cannot be changed later
+  version: v1.35                  # Kubernetes version
+  nodeGroups:
+    md0:                          # node group name
+      minReplicas: 2              # number of worker nodes
+      maxReplicas: 2
+      instanceType: u1.medium     # size of each worker node VM
+      diskSize: 20Gi              # system disk of each worker node VM
+      storageClass: ceph-rbd      # storage class of the worker VM disks
 ```
 
 ```bash
@@ -97,7 +108,7 @@ kubectl --kubeconfig mycluster.conf get pods -A
 Increase or decrease the number of worker nodes at any time.
 
 - **Dashboard** — Open the cluster's detail page, edit the **Replicas** value, and submit.
-- **kubectl** — Edit `minReplicas` in the manifest and reapply, or edit the resource in place:
+- **kubectl** — Edit `nodeGroups.<name>.minReplicas` (and `maxReplicas`) in the manifest and reapply, or edit the resource in place:
 
 ```bash
 kubectl --kubeconfig tenant-myteam.kubeconfig edit kubernetes mycluster
@@ -117,6 +128,13 @@ postgres-mydb-rw.tenant-myteam.svc.cluster.local:5432
 ```
 
 This lets your cluster workloads use managed databases without exposing them externally. See [Deploying Applications](./deploying-applications) to provision them.
+
+### Persistent Volumes Inside the Cluster
+
+- Leave `storageClassName` empty in your PVCs, or set `kubevirt`. The default class `kubevirt` stores data on the cluster's storage class (`ceph-rbd`).
+- The same applies to Helm charts: leave `persistence.storageClass` (and similar values) empty or set it to `kubevirt`.
+- **Do not use `replicated`**, even though it is visible inside the cluster. It is the platform's limited, shared LINSTOR storage.
+- The storage class of a StatefulSet's `volumeClaimTemplates` cannot be changed after the first deployment. Check it before you deploy. If you need to move existing data, see [Moving a StatefulSet to another storage class](../technical-reference/storage#moving-a-statefulset-to-another-storage-class).
 
 ## Delete a Cluster
 

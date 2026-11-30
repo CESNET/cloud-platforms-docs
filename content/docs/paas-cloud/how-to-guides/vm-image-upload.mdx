@@ -35,7 +35,7 @@ spec:
     resources:
       requests:
         storage: 20Gi
-    storageClassName: replicated
+    storageClassName: ceph-rbd
 ```
 
 ## Step 2: Upload the Image
@@ -46,7 +46,7 @@ Use `virtctl image-upload` to stream the image into the `vm-disk`:
 virtctl image-upload dv my-custom-disk \
   --image-path=/path/to/your-image.qcow2 \
   --size=20Gi \
-  --storage-class=replicated \
+  --storage-class=ceph-rbd \
   --access-mode=ReadWriteOnce \
   --insecure
 ```
@@ -57,7 +57,7 @@ virtctl image-upload dv my-custom-disk \
 |---|---|
 | `--image-path` | Path to the local image file. |
 | `--size` | Requested PVC size. Must be at least as large as the image. |
-| `--storage-class` | Storage class for the PVC. Default is `replicated` (LINSTOR/DRBD). |
+| `--storage-class` | Storage class for the PVC. Use `ceph-rbd` (the platform default). See [Storage](../technical-reference/storage). |
 | `--access-mode` | Access mode for the PVC. Typically `ReadWriteOnce`. |
 | `--insecure` | Skip TLS verification (useful for internal endpoints). |
 

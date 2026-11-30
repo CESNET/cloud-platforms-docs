@@ -148,6 +148,56 @@ Storage classes visible **inside** the tenant cluster:
 
 PVCs that do not set `storageClassName` use the default class `kubevirt` and therefore land on the application-level `storageClass`. Only LINSTOR classes are copied into tenant clusters by name, so a class named `ceph-rbd` does not exist inside the tenant cluster.
 
+### Rules for storage in tenant clusters
+
+- **Inside the tenant cluster, leave `storageClassName` empty or set `kubevirt`.** This also applies to Helm charts: leave `persistence.storageClass` (and similar values) empty or set it to `kubevirt`.
+- **Do not use `replicated` inside a tenant cluster**, even though it is visible there. It is the platform's limited, shared LINSTOR storage. Use it only after agreement with the platform team.
+- **The application-level `storageClass` cannot be changed after the cluster is created.** If a cluster is created with `replicated`, every PVC on the default class `kubevirt` lands on LINSTOR for the whole life of the cluster. Create tenant clusters with `ceph-rbd`.
+- **`nodeGroups.<name>.storageClass` can be changed later.** The platform then replaces the worker VMs with new VMs whose system disks are on the new class (rolling update). Pods running on a replaced worker are restarted on another worker; data in PVCs is kept. A node group with a single worker has no other worker to move to, so its workloads are down for several minutes during the replacement.
+- **The storage class of a StatefulSet's `volumeClaimTemplates` cannot be changed later.** Kubernetes rejects the update (`Forbidden: updates to statefulset spec for fields other than ...`), including a `helm upgrade` that changes it. Choose the class before the first deployment.
+
+### Moving a StatefulSet to another storage class
+
+If data must be kept, move each PVC of the StatefulSet. The PVC must keep its original name (for example `data-minio-0`), because the StatefulSet finds its PVCs by name. The application is down during the move.
+
+1. Scale the StatefulSet to 0: `kubectl scale sts <name> --replicas=0`.
+2. Create a temporary PVC of the same size with `storageClassName: kubevirt` and copy the data into it with the Job below.
+3. **Delete the copy Job** (`kubectl delete job <job-name>`). A completed Job pod still counts as a user of the PVC, and the PVC cannot be deleted while it exists.
+4. Delete the StatefulSet without deleting anything else: `kubectl delete sts <name> --cascade=orphan`.
+5. Delete the original PVC and wait until it is gone.
+6. Create a new PVC with the original name and `storageClassName: kubevirt`, copy the data back from the temporary PVC, and delete the copy Job again.
+7. Deploy the StatefulSet again with `storageClassName: kubevirt` in `volumeClaimTemplates`. It adopts the existing PVC with the matching name.
+8. Check the application, then delete the temporary PVC.
+
+Copy Job (replace the placeholders):
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: copy-data
+  namespace: <namespace>
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: copy
+        image: alpine:3.20
+        command: ["sh", "-c", "apk add --no-cache rsync && rsync -aH --numeric-ids /src/ /dst/"]
+        volumeMounts:
+        - {name: src, mountPath: /src}
+        - {name: dst, mountPath: /dst}
+      volumes:
+      - name: src
+        persistentVolumeClaim: {claimName: <source-pvc>}
+      - name: dst
+        persistentVolumeClaim: {claimName: <target-pvc>}
+```
+
+This procedure is for PVCs with `volumeMode: Filesystem`. If the data is not needed yet, it is simpler to uninstall the application, delete its PVCs and install it again with `storageClassName: kubevirt`.
+
 ## Disk Preparation
 
 The platform team prepares physical disks for LINSTOR storage pools. This includes:
