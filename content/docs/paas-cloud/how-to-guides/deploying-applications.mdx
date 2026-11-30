@@ -29,7 +29,7 @@ Most applications require you to set at least the following:
 
 - **Name** — A unique identifier for your instance within the tenant.
 - **Resource sizing** — CPU/memory requests and limits. Some applications offer resource presets similar to VM instance types.
-- **Storage** — Persistent volume size and storage class (e.g., `replicated` backed by LINSTOR/DRBD).
+- **Storage** — Persistent volume size and storage class. Keep the default `ceph-rbd` (or leave the field empty). The storage class cannot be changed after the application is created. See [Storage](../technical-reference/storage).
 - **Credentials / secrets** — Initial passwords or tokens (store these securely).
 - **Networking** — Whether the service should be reachable internally or exposed externally.
 

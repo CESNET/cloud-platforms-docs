@@ -23,7 +23,7 @@ A `vm-disk` defines virtual machine storage using KubeVirt **DataVolume** and **
 ```yaml
 source:
   image:
-    name: ubuntu
+    name: ubuntu-24.04
 ```
 
 ### Example: HTTP Download
@@ -46,7 +46,7 @@ After creation, use `virtctl image-upload` to populate the disk. See [VM Image U
 ### Storage Parameters
 
 - **`storage`** — Disk size (default `5Gi`).
-- **`storageClass`** — Storage class for the PVC (default `replicated`).
+- **`storageClass`** — Storage class for the PVC (default `ceph-rbd`). It cannot be changed after the disk is created. See [Storage](./storage) for when to use another class.
 - **`optical`** — Set to `true` for CD-ROM disks.
 
 ## vm-instance

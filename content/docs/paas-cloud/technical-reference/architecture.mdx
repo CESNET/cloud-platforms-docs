@@ -15,7 +15,8 @@ PaaS Cloud is built on [Cozystack](https://cozystack.io/), an open-source platfo
 - **Kubernetes API Server** — The central point for all tenant and platform operations.
 - **etcd** — Distributed key-value store for cluster state.
 - **Kube-OVN / CNI** — Software-defined networking for tenant isolation, internal LoadBalancers, and VPCs.
-- **LINSTOR / DRBD** — Distributed replicated storage for persistent volumes.
+- **Ceph RBD** — Default block storage for persistent volumes and VM disks (external Ceph cluster).
+- **LINSTOR / DRBD** — Replicated block storage on the platform's own nodes, with limited capacity.
 
 ### Worker Nodes
 
@@ -51,9 +52,10 @@ Virtual machines in PaaS Cloud are powered by KubeVirt:
 
 ## Storage
 
-- Persistent volumes are provisioned through LINSTOR on top of DRBD.
-- This provides replicated, high-availability block storage.
-- Object storage is available for backup and large unstructured data use cases.
+- Persistent volumes are provisioned primarily on **Ceph RBD** (storage class `ceph-rbd`, the default), an external, highly available Ceph cluster.
+- **LINSTOR** on top of **DRBD** (storage classes `replicated` and `local`) provides block storage on the platform's own nodes. Its capacity is limited; use it only for specific needs.
+- **SeaweedFS** provides shared file storage (`seaweedfs-rwx`) and S3 object storage for backups and large unstructured data.
+- See [Storage](./storage) for how to choose a storage class.
 
 ## Multi-Datacenter Considerations
 
